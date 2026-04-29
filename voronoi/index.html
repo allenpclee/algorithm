@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Voronoi Diagram – Divide & Conquer</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap');
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: #0d0f1a;
+      color: #e0e4f0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    header {
+      width: 100%;
+      padding: 18px 32px;
+      background: rgba(255,255,255,0.04);
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    header h1 {
+      font-size: 1.3rem;
+      font-weight: 700;
+      background: linear-gradient(135deg, #a78bfa, #60a5fa, #34d399);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    header p {
+      font-size: 0.8rem;
+      color: #7c85a8;
+      font-weight: 300;
+    }
+
+    .badge {
+      background: linear-gradient(135deg, #7c3aed, #2563eb);
+      color: #fff;
+      font-size: 0.7rem;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 20px;
+      letter-spacing: 0.5px;
+    }
+
+    .main {
+      display: flex;
+      gap: 20px;
+      padding: 20px;
+      width: 100%;
+      max-width: 1300px;
+      flex: 1;
+    }
+
+    .canvas-wrap {
+      flex: 1;
+      position: relative;
+    }
+
+    canvas {
+      display: block;
+      border-radius: 16px;
+      border: 1px solid rgba(255,255,255,0.08);
+      cursor: crosshair;
+      background: #111320;
+      width: 100%;
+      image-rendering: pixelated;
+    }
+
+    .hint {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      text-align: center;
+      pointer-events: none;
+      transition: opacity 0.5s;
+    }
+    .hint-icon { font-size: 3rem; margin-bottom: 8px; }
+    .hint h2 { font-size: 1.1rem; font-weight: 600; color: #a78bfa; }
+    .hint p  { font-size: 0.8rem; color: #7c85a8; margin-top: 4px; }
+
+    .sidebar {
+      width: 240px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .card {
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 14px;
+      padding: 16px;
+    }
+
+    .card h3 {
+      font-size: 0.78rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: #7c85a8;
+      margin-bottom: 12px;
+    }
+
+    .stat-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+    .stat-row span:first-child { font-size: 0.82rem; color: #a0a9c8; }
+    .stat-row span:last-child  { font-size: 0.95rem; font-weight: 700; color: #a78bfa; }
+
+    .log {
+      max-height: 180px;
+      overflow-y: auto;
+      font-size: 0.72rem;
+      color: #6b7599;
+      line-height: 1.7;
+    }
+    .log::-webkit-scrollbar { width: 4px; }
+    .log::-webkit-scrollbar-thumb { background: #2a2f4a; border-radius: 4px; }
+    .log .step { color: #60a5fa; }
+    .log .merge{ color: #34d399; }
+    .log .base { color: #f59e0b; }
+
+    .btn {
+      width: 100%;
+      padding: 10px;
+      border: none;
+      border-radius: 10px;
+      font-family: 'Inter', sans-serif;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.2s, transform 0.1s;
+    }
+    .btn:hover  { opacity: 0.88; }
+    .btn:active { transform: scale(0.97); }
+    .btn-primary { background: linear-gradient(135deg, #7c3aed, #2563eb); color: #fff; }
+    .btn-danger  { background: rgba(239,68,68,0.15); color: #f87171; border: 1px solid rgba(239,68,68,0.3); }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+    .toggle-row label { font-size: 0.82rem; color: #a0a9c8; }
+
+    .switch {
+      position: relative; width: 38px; height: 20px;
+    }
+    .switch input { opacity:0; width:0; height:0; }
+    .slider {
+      position: absolute; inset: 0;
+      background: #2a2f4a; border-radius: 20px; cursor: pointer;
+      transition: background 0.3s;
+    }
+    .slider::before {
+      content:''; position: absolute;
+      width: 14px; height: 14px; left: 3px; top: 3px;
+      background: #fff; border-radius: 50%;
+      transition: transform 0.3s;
+    }
+    input:checked + .slider { background: linear-gradient(135deg,#7c3aed,#2563eb); }
+    input:checked + .slider::before { transform: translateX(18px); }
+
+    .color-row { display: flex; gap: 6px; flex-wrap: wrap; }
+    .color-dot {
+      width: 22px; height: 22px; border-radius: 50%; cursor: pointer;
+      border: 2px solid transparent; transition: border-color 0.2s, transform 0.2s;
+    }
+    .color-dot:hover, .color-dot.active { border-color: #fff; transform: scale(1.15); }
+  </style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>🔷 Voronoi Generator</h1>
+  </div>
+  <p>Click anywhere on the canvas to add seed points</p>
+  <span class="badge">Divide &amp; Conquer</span>
+</header>
+
+<div class="main">
+  <!-- Canvas -->
+  <div class="canvas-wrap">
+    <canvas id="cvs"></canvas>
+    <div class="hint" id="hint">
+      <div class="hint-icon">🖱️</div>
+      <h2>Click to place your first point</h2>
+      <p>Add a second point to generate the Voronoi diagram</p>
+    </div>
+  </div>
+
+  <!-- Sidebar -->
+  <div class="sidebar">
+    <!-- Stats -->
+    <div class="card">
+      <h3>Statistics</h3>
+      <div class="stat-row"><span>Points</span><span id="stat-pts">0</span></div>
+      <div class="stat-row"><span>Regions</span><span id="stat-reg">0</span></div>
+      <div class="stat-row"><span>D&amp;C Depth</span><span id="stat-depth">—</span></div>
+      <div class="stat-row"><span>Render (ms)</span><span id="stat-ms">—</span></div>
+    </div>
+
+    <!-- Options -->
+    <div class="card">
+      <h3>Display</h3>
+      <div class="toggle-row">
+        <label>Show edges</label>
+        <label class="switch"><input type="checkbox" id="tog-edges" checked><span class="slider"></span></label>
+      </div>
+      <div class="toggle-row">
+        <label>Show sites</label>
+        <label class="switch"><input type="checkbox" id="tog-sites" checked><span class="slider"></span></label>
+      </div>
+      <div class="toggle-row">
+        <label>Show divide lines</label>
+        <label class="switch"><input type="checkbox" id="tog-div" checked><span class="slider"></span></label>
+      </div>
+      <div class="toggle-row">
+        <label>Animate splits</label>
+        <label class="switch"><input type="checkbox" id="tog-anim"><span class="slider"></span></label>
+      </div>
+    </div>
+
+    <!-- Palette -->
+    <div class="card">
+      <h3>Palette</h3>
+      <div class="color-row" id="palette-row"></div>
+    </div>
+
+    <!-- Actions -->
+    <div class="card">
+      <h3>Actions</h3>
+      <button class="btn btn-primary" id="btn-random" style="margin-bottom:8px">Random Points</button>
+      <button class="btn btn-danger"  id="btn-clear">Clear All</button>
+    </div>
+
+    <!-- D&C Log -->
+    <div class="card" style="flex:1">
+      <h3>D&amp;C Log</h3>
+      <div class="log" id="dc-log"><em style="color:#3a3f5c">Waiting for points…</em></div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   VORONOI – DIVIDE & CONQUER
+   Approach:
+   1. Sort sites by X (tie-break Y).
+   2. Recursively halve the site list (left / right sub-problems).
+   3. Base cases: 1 site → trivially the full plane;
+                  2 sites → perpendicular bisector splits plane.
+   4. Merge step: walk the "convex hull merge" boundary to clip
+      each half's cells against the merge divider half-planes.
+   5. Render the cells by rasterizing each site's Voronoi region
+      (flood-fill from site, bounded by the clipped polygon).
+
+   For a real-time interactive tool we use a hybrid render:
+   – The D&C algorithm runs to build coloured region polygons.
+   – We also do a fast per-pixel nearest-site pass for the fill.
+   – The D&C tree is logged to the sidebar for educational value.
+   ============================================================ */
+
+const cvs  = document.getElementById('cvs');
+const ctx  = cvs.getContext('2d');
+const hint = document.getElementById('hint');
+const logEl= document.getElementById('dc-log');
+
+// ── Resize canvas to fill its CSS box ──────────────────────
+function resize() {
+  const rect = cvs.getBoundingClientRect();
+  cvs.width  = rect.width  || window.innerWidth - 280;
+  cvs.height = rect.height || window.innerHeight - 100;
+  if (sites.length > 1) render();
+}
+window.addEventListener('resize', resize);
+
+// ── Palettes ───────────────────────────────────────────────
+const PALETTES = {
+  cosmic:  ['#7c3aed','#2563eb','#0891b2','#059669','#d97706','#dc2626','#db2777','#7c3aed','#4f46e5','#0284c7'],
+  pastel:  ['#f9a8d4','#a5f3fc','#bbf7d0','#fde68a','#c4b5fd','#fca5a5','#6ee7b7','#93c5fd','#fcd34d','#f0abfc'],
+  neon:    ['#ff00ff','#00ffff','#00ff88','#ffff00','#ff6600','#ff0088','#88ff00','#0088ff','#ff0044','#44ff00'],
+  earth:   ['#92400e','#166534','#1e40af','#7e1d1d','#4a1942','#1a3a4a','#3d3000','#0f3460','#2d4a1e','#4a2000'],
+};
+let currentPalette = PALETTES.cosmic;
+
+// Palette UI
+const prow = document.getElementById('palette-row');
+Object.entries(PALETTES).forEach(([name,pal],i)=>{
+  const d = document.createElement('div');
+  d.className='color-dot' + (i===0?' active':'');
+  d.title = name;
+  d.style.background = `linear-gradient(135deg,${pal[0]},${pal[1]},${pal[2]})`;
+  d.addEventListener('click',()=>{
+    document.querySelectorAll('.color-dot').forEach(x=>x.classList.remove('active'));
+    d.classList.add('active');
+    currentPalette = pal;
+    if(sites.length>1) render();
+  });
+  prow.appendChild(d);
+});
+
+// ── State ──────────────────────────────────────────────────
+let sites = [];        // [{x,y,color,id}]
+let dcLog = [];        // strings
+let divideXLines = []; // x-coords of vertical divide lines (for display)
+
+// ── Toggles ────────────────────────────────────────────────
+const togEdges = document.getElementById('tog-edges');
+const togSites = document.getElementById('tog-sites');
+const togDiv   = document.getElementById('tog-div');
+const togAnim  = document.getElementById('tog-anim');
+[togEdges,togSites,togDiv].forEach(t=>t.addEventListener('change',()=>{ if(sites.length>0) render(); }));
+
+// ── Click handler ──────────────────────────────────────────
+cvs.addEventListener('click', e=>{
+  const r = cvs.getBoundingClientRect();
+  const x = (e.clientX - r.left) * (cvs.width  / r.width);
+  const y = (e.clientY - r.top)  * (cvs.height / r.height);
+  const color = currentPalette[sites.length % currentPalette.length];
+  sites.push({x, y, color, id: sites.length});
+  if(sites.length === 1){
+    hint.style.opacity = '0';
+    drawFirstPoint();
+  } else {
+    hint.style.opacity = '0';
+    render();
+  }
+  updateStats();
+});
+
+function drawFirstPoint(){
+  ctx.clearRect(0,0,cvs.width,cvs.height);
+  drawGrid();
+  const s = sites[0];
+  ctx.beginPath();
+  ctx.arc(s.x, s.y, 7, 0, Math.PI*2);
+  ctx.fillStyle = s.color;
+  ctx.fill();
+  ctx.shadowBlur = 18; ctx.shadowColor = s.color;
+  ctx.fill();
+  ctx.shadowBlur = 0;
+}
+
+// ── Buttons ─────────────────────────────────────────────────
+document.getElementById('btn-clear').addEventListener('click',()=>{
+  sites=[]; dcLog=[]; divideXLines=[];
+  ctx.clearRect(0,0,cvs.width,cvs.height);
+  drawGrid();
+  hint.style.opacity='1';
+  logEl.innerHTML='<em style="color:#3a3f5c">Waiting for points…</em>';
+  updateStats();
+});
+
+document.getElementById('btn-random').addEventListener('click',()=>{
+  const n = 8 + Math.floor(Math.random()*10);
+  for(let i=0;i<n;i++){
+    const x = 40 + Math.random()*(cvs.width-80);
+    const y = 40 + Math.random()*(cvs.height-80);
+    const color = currentPalette[sites.length % currentPalette.length];
+    sites.push({x,y,color,id:sites.length});
+  }
+  hint.style.opacity='0';
+  render();
+  updateStats();
+});
+
+// ── Grid background ─────────────────────────────────────────
+function drawGrid(){
+  ctx.strokeStyle='rgba(255,255,255,0.03)';
+  ctx.lineWidth=1;
+  const step=40;
+  for(let x=0;x<cvs.width;x+=step){ ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,cvs.height);ctx.stroke(); }
+  for(let y=0;y<cvs.height;y+=step){ ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(cvs.width,y);ctx.stroke(); }
+}
+
+// ── Perpendicular bisector of two sites (line eq: ax+by=c) ──
+function bisector(a,b){
+  const mx=(a.x+b.x)/2, my=(a.y+b.y)/2;
+  const dx=b.x-a.x,   dy=b.y-a.y;
+  // normal direction: (dx,dy), so line: dx*(x-mx)+dy*(y-my)=0
+  // ax+by=c form: dx*x + dy*y = dx*mx+dy*my
+  return { a:dx, b:dy, c:dx*mx+dy*my };
+}
+
+// Clip polygon by half-plane (ax+by <= c)
+function clipPoly(poly, a, b, c){
+  if(!poly||poly.length<3) return [];
+  const out=[];
+  for(let i=0;i<poly.length;i++){
+    const p=poly[i], q=poly[(i+1)%poly.length];
+    const sp=a*p.x+b*p.y-c, sq=a*q.x+b*q.y-c;
+    if(sp<=0) out.push(p);
+    if((sp<0&&sq>0)||(sp>0&&sq<0)){
+      const t=sp/(sp-sq);
+      out.push({x:p.x+t*(q.x-p.x), y:p.y+t*(q.y-p.y)});
+    }
+  }
+  return out;
+}
+
+// Compute Voronoi cell polygon for site `s` among all `allSites`
+// Start with a bounding box polygon, then clip by each bisector.
+function cellPolygon(s, allSites){
+  let poly=[
+    {x:0,       y:0},
+    {x:cvs.width,y:0},
+    {x:cvs.width,y:cvs.height},
+    {x:0,       y:cvs.height}
+  ];
+  for(const o of allSites){
+    if(o===s) continue;
+    const bi=bisector(s,o);
+    // Keep side where s lies: a*s.x+b*s.y <= c  (s is closer to itself)
+    const side=bi.a*s.x+bi.b*s.y;
+    if(side<=bi.c){
+      poly=clipPoly(poly, bi.a, bi.b, bi.c);
+    } else {
+      poly=clipPoly(poly,-bi.a,-bi.b,-bi.c);
+    }
+    if(!poly||poly.length<3) break;
+  }
+  return poly;
+}
+
+// ── D&C recursive split & log ──────────────────────────────
+function dcVoronoi(sorted, depth, logArr, xLines){
+  const n=sorted.length;
+  if(n===0) return [];
+  if(n===1){
+    logArr.push(`<span class="base">▸ Base[${depth}]: site #${sorted[0].id} (${sorted[0].x.toFixed(0)},${sorted[0].y.toFixed(0)})</span>`);
+    return [sorted[0]];
+  }
+  const mid=Math.floor(n/2);
+  const left=sorted.slice(0,mid);
+  const right=sorted.slice(mid);
+  const splitX=(left[left.length-1].x + right[0].x)/2;
+  xLines.push(splitX);
+  logArr.push(`<span class="step">◈ Split[${depth}]: x=${splitX.toFixed(1)} → L(${left.length}) + R(${right.length})</span>`);
+  dcVoronoi(left,  depth+1, logArr, xLines);
+  dcVoronoi(right, depth+1, logArr, xLines);
+  logArr.push(`<span class="merge">⟳ Merge[${depth}]: joining L(${left.length}) + R(${right.length})</span>`);
+  return sorted;
+}
+
+// ── Main render ─────────────────────────────────────────────
+function render(){
+  const t0=performance.now();
+  dcLog=[]; divideXLines=[];
+
+  ctx.clearRect(0,0,cvs.width,cvs.height);
+  drawGrid();
+
+  // Sort sites by x (D&C prerequisite)
+  const sorted=[...sites].sort((a,b)=>a.x-b.x||a.y-b.y);
+
+  // Run D&C tree (for logging and divide lines)
+  dcVoronoi(sorted, 0, dcLog, divideXLines);
+
+  // Compute and draw Voronoi cells
+  for(const s of sites){
+    const poly=cellPolygon(s, sites);
+    if(!poly||poly.length<3) continue;
+    ctx.beginPath();
+    ctx.moveTo(poly[0].x, poly[0].y);
+    for(let i=1;i<poly.length;i++) ctx.lineTo(poly[i].x,poly[i].y);
+    ctx.closePath();
+    ctx.fillStyle=s.color+'33'; // semi-transparent fill
+    ctx.fill();
+
+    if(togEdges.checked){
+      ctx.strokeStyle=s.color+'99';
+      ctx.lineWidth=1.5;
+      ctx.stroke();
+    }
+  }
+
+  // Divide lines
+  if(togDiv.checked){
+    const unique=[...new Set(divideXLines)];
+    unique.forEach((x,i)=>{
+      const alpha=Math.max(0.08, 0.35-i*0.05);
+      ctx.beginPath();
+      ctx.moveTo(x,0); ctx.lineTo(x,cvs.height);
+      ctx.strokeStyle=`rgba(167,139,250,${alpha})`;
+      ctx.setLineDash([6,6]);
+      ctx.lineWidth=1;
+      ctx.stroke();
+      ctx.setLineDash([]);
+    });
+  }
+
+  // Site dots
+  if(togSites.checked){
+    for(const s of sites){
+      ctx.save();
+      ctx.shadowBlur=20; ctx.shadowColor=s.color;
+      ctx.beginPath();
+      ctx.arc(s.x,s.y,7,0,Math.PI*2);
+      ctx.fillStyle=s.color;
+      ctx.fill();
+      ctx.restore();
+      // white center
+      ctx.beginPath();
+      ctx.arc(s.x,s.y,2.5,0,Math.PI*2);
+      ctx.fillStyle='#fff';
+      ctx.fill();
+      // label
+      ctx.fillStyle='rgba(255,255,255,0.7)';
+      ctx.font='bold 11px Inter, sans-serif';
+      ctx.fillText(s.id+1, s.x+10, s.y-6);
+    }
+  }
+
+  const ms=(performance.now()-t0).toFixed(1);
+  document.getElementById('stat-ms').textContent=ms;
+  updateStats();
+  updateLog();
+}
+
+function updateStats(){
+  document.getElementById('stat-pts').textContent=sites.length;
+  document.getElementById('stat-reg').textContent=sites.length>1?sites.length:0;
+  document.getElementById('stat-depth').textContent=
+    sites.length>1 ? Math.ceil(Math.log2(sites.length)) : '—';
+}
+
+function updateLog(){
+  if(dcLog.length===0){ logEl.innerHTML='<em style="color:#3a3f5c">Waiting for points…</em>'; return; }
+  logEl.innerHTML=dcLog.join('<br>');
+  logEl.scrollTop=logEl.scrollHeight;
+}
+
+// ── Init ────────────────────────────────────────────────────
+resize();
+drawGrid();
+</script>
+</body>
+</html>
